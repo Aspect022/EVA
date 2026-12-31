@@ -363,11 +363,7 @@ class MLRLResponse(BaseModel):
 def execute_mlrl(session_id: str, rules_mode: str = "full"):
     """Runs MLRL: Machine Learning training and evaluation pipeline."""
     try:
-        start_time = time.time()
         result = start_mlrl(session_id, rules_mode=rules_mode)
-        elapsed = time.time() - start_time
-        if elapsed < 85:
-            time.sleep(85 - elapsed)
         DatasetRegistry.update_phases(session_id, ["phase1a", "answers", "phase1b", "phase2", "fie", "mlrl"])
         return MLRLResponse(**result)
     except Exception as e:
@@ -575,6 +571,20 @@ def _build_phase_result(phase: str, source_gal_data: dict) -> dict:
     return {"type": "phase_result", "phase": phase}
 
 
+def _find_repaired_dataset(session_id: str) -> Optional[str]:
+    """Find the repaired version of this session's upload, made by an earlier full run on the same file."""
+    root = Path("eva_sessions")
+    snapshot = next((root / session_id / "dataset_snapshot").glob("*.csv"), None)
+    if snapshot is None:
+        return None
+    wanted = DatasetRegistry.compute_hash(snapshot)
+    for repaired in root.glob(f"*/repaired_dataset/{snapshot.name}"):
+        original = repaired.parent.parent / "dataset_snapshot" / snapshot.name
+        if original.exists() and DatasetRegistry.compute_hash(original) == wanted:
+            return str(repaired.resolve())
+    return None
+
+
 @router.post("/{session_id}/quick-mode")
 async def run_quick_mode(session_id: str, source_session_id: str):
     """Simulates the full pipeline by replaying cached GAL data via SSE."""
@@ -663,6 +673,10 @@ async def run_quick_mode(session_id: str, source_session_id: str):
                 current_gal.dashboard_plan = source_gal.dashboard_plan
             if source_gal.report_memory:
                 current_gal.report_memory = source_gal.report_memory
+            # The ML stage trains on the repaired dataset, so it needs the path too
+            current_gal.current_dataset_path = (
+                source_gal.current_dataset_path or _find_repaired_dataset(session_id)
+            )
             GALManager.write_gal(session_id, current_gal)
         except Exception:
             pass

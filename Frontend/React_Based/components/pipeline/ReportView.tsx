@@ -11,6 +11,27 @@ interface ReportViewProps {
   onNext?: () => void;
 }
 
+/** Renders **bold** and `code` inside a line of report text. */
+function renderInline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g).map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4)
+      return (
+        <strong key={i} className="font-semibold text-white">
+          {part.slice(2, -2).replace(/`/g, "")}
+        </strong>
+      );
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2)
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2)
+      return (
+        <code key={i} className="font-mono text-[0.9em] text-[#F97316]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    return part;
+  });
+}
+
 export function ReportView({
   narrative,
   citations,
@@ -94,14 +115,14 @@ export function ReportView({
                     <div key={i} className="flex items-start gap-2 pl-2">
                       <span className="text-[#F97316] mt-1.5 text-xs">•</span>
                       <p className="text-sm text-white/70 leading-relaxed">
-                        {paragraph.slice(2)}
+                        {renderInline(paragraph.slice(2))}
                       </p>
                     </div>
                   );
                 }
                 return (
                   <p key={i} className="text-sm text-white/70 leading-relaxed">
-                    {paragraph}
+                    {renderInline(paragraph)}
                   </p>
                 );
               })}

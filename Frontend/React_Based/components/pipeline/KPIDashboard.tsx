@@ -54,6 +54,11 @@ const urgencyColors: Record<string, string> = {
   Low: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
 }
 
+/** Shortens long decimals (0.5164592601 becomes 0.52) in numbers and in text. */
+function formatValue(value: string | number) {
+  return String(value ?? "").replace(/-?\d+\.\d{3,}/g, (n) => Number(n).toFixed(2)) || "—"
+}
+
 export function KPIDashboard({
   kpis,
   alerts,
@@ -104,7 +109,9 @@ export function KPIDashboard({
                 className="bg-[#0A0A0A] border border-white/[0.06] rounded-xl p-5 space-y-3 hover:border-[#F97316]/20 transition-colors"
               >
                 <p className="text-xs font-mono text-white/40 uppercase tracking-wider">{kpi.name}</p>
-                <p className="text-2xl font-bold text-white">{String(kpi.value) || "—"}</p>
+                <p className={`font-bold text-white ${String(kpi.value).length > 40 ? "text-base leading-snug" : "text-2xl"}`}>
+                  {formatValue(kpi.value)}
+                </p>
                 <p className="text-xs text-white/50 leading-relaxed">{kpi.justification}</p>
                 {kpi.derivation_source && (
                   <p className="text-[10px] text-white/30 font-mono">Source: {kpi.derivation_source}</p>

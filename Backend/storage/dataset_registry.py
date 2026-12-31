@@ -56,6 +56,8 @@ class DatasetRegistry:
         registry = cls._load()
         for file_hash, entry in registry.items():
             if entry.get("session_id") == session_id:
-                entry["completed_phases"] = completed_phases
+                # Merge, so re-running an earlier stage never forgets later finished ones
+                done = entry.get("completed_phases", [])
+                entry["completed_phases"] = done + [p for p in completed_phases if p not in done]
                 cls._save(registry)
                 return

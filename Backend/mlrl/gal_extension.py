@@ -1,3 +1,4 @@
+import re
 import os
 import joblib
 import pandas as pd
@@ -8,6 +9,7 @@ import random
 from pathlib import Path
 from datetime import datetime
 
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
@@ -59,14 +61,55 @@ class GALMLExtension:
         return self
 
 
+    def _resolve_target(self):
+        """Pick the target from the ledger: user choice, then DRIL's confirmed target, then the profiler's guess."""
+        try:
+            columns = set(pd.read_csv(self.current_dataset_path, nrows=0).columns)
+        except Exception:
+            return None
+
+        chosen = getattr(self.user_intent, "selected_target", None)
+        if chosen in columns:
+            return chosen
+
+        restricted = getattr(self.data_integrity, "restricted_columns", None)
+        if isinstance(restricted, dict):
+            for col, note in restricted.items():
+                if col in columns and re.match(r"\s*((confirmed|true|correct|actual)\s+)?target\b", str(note), re.I):
+                    return col
+
+        inferred = getattr(self.dataset_identity, "inferred_target_column", None)
+        return inferred if inferred in columns else None
+
+
+    def _load_modeling_frame(self):
+        """Labelled rows ordered train, validation, test, so positional slices match the declared split."""
+        md = self.model_definition
+        df = pd.read_csv(self.current_dataset_path).dropna(subset=[md.target])
+        if md.split_strategy != "Stratified Random Split":
+            return df
+
+        stratify = "CLASSIFICATION" in md.problem_type
+        train_size = md.train_size or int(len(df) * 0.7)
+        val_size = md.validation_size or int(len(df) * 0.15)
+
+        def split(frame, size):
+            labels = frame[md.target] if stratify else None
+            try:
+                return train_test_split(frame, train_size=size, stratify=labels, random_state=42)
+            except ValueError:  # a class is too small to stratify
+                return train_test_split(frame, train_size=size, random_state=42)
+
+        train, rest = split(df, train_size)
+        val, test = split(rest, val_size)
+        return pd.concat([train, val, test])
+
+
     def _frame_problem(self):
-        # HACKATHON: Hardcode intent for Titanic
         from Backend.models.gal_schema import UserIntentRecord
         if not self.user_intent:
-            self.user_intent = UserIntentRecord(selected_target="Survived", primary_objective="PREDICT")
-        else:
-            self.user_intent.selected_target = "Survived"
-            self.user_intent.primary_objective = "PREDICT"
+            self.user_intent = UserIntentRecord(primary_objective="PREDICT")
+        self.user_intent.selected_target = self._resolve_target()
 
         # Validate required fields
         if not self.user_intent or not self.current_dataset_path or not getattr(self.user_intent, "selected_target", None):
@@ -124,7 +167,7 @@ class GALMLExtension:
                     continue
                 
                 # HACKATHON: Hardcode exclude unencoded strings
-                if col in ["Name", "Ticket", "Cabin", "PassengerId"]:
+                if col in ["Name", "Ticket", "Cabin", "PassengerId", "cv_fold"]:
                     excluded_features.append(col)
                     continue
                 
@@ -256,19 +299,19 @@ class GALMLExtension:
         if model_name == "LogisticRegression":
             model = LogisticRegression(max_iter=1000)
         elif model_name == "DecisionTree":
-            model = DecisionTreeClassifier()
+            model = DecisionTreeClassifier(random_state=42)
         elif model_name == "RandomForest":
-            model = RandomForestClassifier()
+            model = RandomForestClassifier(random_state=42)
         elif model_name == "GradientBoosting":
-            model = GradientBoostingClassifier()
+            model = GradientBoostingClassifier(random_state=42)
         elif model_name == "LinearRegression":
             model = LinearRegression()
         elif model_name == "RandomForestRegressor":
-            model = RandomForestRegressor()
+            model = RandomForestRegressor(random_state=42)
         elif model_name == "GradientBoostingRegressor":
-            model = GradientBoostingRegressor()
+            model = GradientBoostingRegressor(random_state=42)
 
-        if not model:
+        if model is None:
             raise ValueError(f"Unknown candidate {model_name}")
 
         return Pipeline(steps=[('preprocessor', preprocessor), ('model', model)])
@@ -314,15 +357,13 @@ class GALMLExtension:
             if not self.current_dataset_path:
                 return
             
-            df = pd.read_csv(self.current_dataset_path)
+            df = self._load_modeling_frame()
             target = self.model_definition.target
             features = self.model_definition.learning_view_features or []
             
             if target not in df.columns or not features:
                 return
                 
-            # Drop null targets for training
-            df = df.dropna(subset=[target])
             X = df[features]
             y = df[target]
 
@@ -414,7 +455,7 @@ class GALMLExtension:
         selected_model_name = self.model_evaluation.selected_model
         
         try:
-            df = pd.read_csv(self.current_dataset_path).dropna(subset=[self.model_definition.target])
+            df = self._load_modeling_frame()
             target = self.model_definition.target
             features = self.model_definition.learning_view_features or []
             
@@ -520,7 +561,7 @@ class GALMLExtension:
             return
 
         try:
-            df = pd.read_csv(self.current_dataset_path).dropna(subset=[self.model_definition.target])
+            df = self._load_modeling_frame()
             target = self.model_definition.target
             features = self.model_definition.learning_view_features or []
             

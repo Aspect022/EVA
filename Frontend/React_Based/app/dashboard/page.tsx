@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession } from "@/lib/session-context";
-import { useEffect, Suspense } from "react";
+import { useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DatasetUpload } from "@/components/pipeline/DatasetUpload";
 import { QuestionBuilder } from "@/components/pipeline/QuestionBuilder";
@@ -75,6 +75,13 @@ function DashboardContent() {
       loadSession(sessionQueryId);
     }
   }, [sessionQueryId, sessionId, isExecuting, loadSession]);
+
+  // Each phase is a new page, so start it at the top (after the 250ms exit animation)
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const id = setTimeout(() => scrollRef.current?.scrollTo({ top: 0 }), 260);
+    return () => clearTimeout(id);
+  }, [currentPhase]);
 
   const renderPhaseContent = () => {
     switch (currentPhase) {
@@ -395,7 +402,7 @@ function DashboardContent() {
 
   return (
     <div className="h-full flex flex-col relative">
-      <div className="flex-1 overflow-y-auto pb-72 px-4">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-72 px-4">
         <AnimatePresence mode="wait">
           <motion.div key={currentPhase} {...phaseTransition}>
             {renderPhaseContent()}
@@ -466,35 +473,50 @@ function PhaseAction({
         {description}
       </motion.p>
 
-      <motion.button
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.35, type: "spring", stiffness: 100 }}
-        whileHover={{
-          scale: 1.05,
-          boxShadow: "0 0 30px rgba(249, 115, 22, 0.2)",
-        }}
-        whileTap={{ scale: 0.97 }}
-        onClick={onRun}
-        disabled={isExecuting}
-        className="inline-flex items-center gap-3 px-8 py-4 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-semibold transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer shadow-lg shadow-[#F97316]/20"
-      >
-        {isExecuting ? (
-          <>
+      {isExecuting ? (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2, type: "spring", stiffness: 100 }}
+          role="status"
+          aria-live="polite"
+          className="inline-flex flex-col items-center gap-4"
+        >
+          <div className="inline-flex items-center gap-3 px-6 py-3 rounded-xl border border-[#F97316]/40 bg-[#F97316]/10 text-[#F97316] font-semibold">
             <motion.div
               animate={{ rotate: 360 }}
               transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-              className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
+              className="w-5 h-5 border-2 border-[#F97316]/30 border-t-[#F97316] rounded-full"
             />
-            Executing...
-          </>
-        ) : (
-          <>
-            <Play className="w-5 h-5" />
-            Run Agent
-          </>
-        )}
-      </motion.button>
+            {agentLabel === "ALL AGENTS"
+              ? "All agents are processing…"
+              : `${agentLabel} is processing…`}
+          </div>
+          <div className="w-64 h-1 rounded-full bg-white/[0.06] overflow-hidden">
+            <motion.div
+              className="h-full w-1/3 rounded-full bg-[#F97316]"
+              animate={{ x: ["-100%", "300%"] }}
+              transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+            />
+          </div>
+        </motion.div>
+      ) : (
+        <motion.button
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35, type: "spring", stiffness: 100 }}
+          whileHover={{
+            scale: 1.05,
+            boxShadow: "0 0 30px rgba(249, 115, 22, 0.2)",
+          }}
+          whileTap={{ scale: 0.97 }}
+          onClick={onRun}
+          className="inline-flex items-center gap-3 px-8 py-4 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-semibold transition-all cursor-pointer shadow-lg shadow-[#F97316]/20"
+        >
+          <Play className="w-5 h-5" />
+          Run Agent
+        </motion.button>
+      )}
     </motion.div>
   );
 }

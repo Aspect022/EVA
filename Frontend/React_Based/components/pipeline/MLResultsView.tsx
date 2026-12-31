@@ -10,7 +10,14 @@ interface MLResultsViewProps {
 
 export function MLResultsView({ mlDetails, onNext }: MLResultsViewProps) {
   const modelName = (mlDetails.selected_model as string) || "Unknown Model";
-  const metrics = (mlDetails.metrics as Record<string, number>) || {};
+  const rawMetrics = (mlDetails.metrics as Record<string, unknown>) || {};
+  const isClassifier = "f1_score" in ((rawMetrics.extended_metrics_validation as object) ?? {});
+  // Scores arrive as { train, validation, test, extended_metrics_validation: {...} }
+  const metrics = Object.fromEntries(
+    Object.entries(rawMetrics)
+      .filter((entry): entry is [string, number] => typeof entry[1] === "number")
+      .map(([key, value]) => [`${key} ${isClassifier ? "F1" : "R2"}`, value]),
+  );
 
   return (
     <motion.div
@@ -41,7 +48,7 @@ export function MLResultsView({ mlDetails, onNext }: MLResultsViewProps) {
           <div className="text-2xl font-bold text-white mb-2">{modelName}</div>
           <p className="text-sm text-white/40">
             Selected as the champion model based on evaluation metrics across
-            validation folds.
+            the validation split.
           </p>
         </div>
 

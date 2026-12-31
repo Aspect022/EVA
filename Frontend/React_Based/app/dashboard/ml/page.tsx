@@ -66,7 +66,7 @@ export default function MlPage() {
     return (
       <PhaseAction
         title="Model Training & Evaluation"
-        description="The ML Engine will build, train, and comprehensively evaluate predictive models (Random Forest, Gradient Boosting, SVM, etc.) to map out the strongest predictors of your target dimension."
+        description="The ML Engine will build, train, and comprehensively evaluate predictive models (Logistic Regression, Decision Tree, Random Forest, Gradient Boosting) to map out the strongest predictors of your target dimension."
         agentLabel="ML ENGINE"
         isExecuting={isExecuting}
         onRun={runMLRL}
