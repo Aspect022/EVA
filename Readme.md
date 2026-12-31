@@ -7,6 +7,10 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=flat&logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat&logo=streamlit&logoColor=white)](https://streamlit.io/)
 
+[![Watch the EVA demo](docs/demo-cover.jpg)](https://jayeshrl.vercel.app/demos/eva.mp4)
+
+**[Watch the 79-second demo](https://jayeshrl.vercel.app/demos/eva.mp4)**
+
 *An autonomous exploratory visual analyst.*
 <br>
 **EVA is not just a chatbot; it is a session-based autonomous exploratory visual analyst designed to perform Understanding, Reasoning, Hypothesis Generation, Evidence Gathering, and Learning.**
