@@ -20,6 +20,10 @@ def get_llm(model_type: str = "primary"):
     else:
         model_name = settings.llm.primary_model
 
+    if settings.llm.provider == "claude_cli":
+        from Backend.agents.claude_cli_llm import ChatClaudeCLI
+        return ChatClaudeCLI(model=model_name, timeout=settings.llm.timeout)
+
     # Deterministic settings
     llm_params = {
         "model": model_name,

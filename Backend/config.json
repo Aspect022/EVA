@@ -1,20 +1,30 @@
 {
   "llm": {
-    "provider": "ollama",
-    "primary_model": "gpt-oss:120b-cloud",
-    "secondary_model": "minimax-m2:cloud",
-    "reasoning_model": "deepseek-v3.1:671b-cloud",
-    "fast_reasoning_model": "glm-4.6:cloud",
-    "coder_model": "deepseek-v3.1:671b-cloud",
+    "provider": "claude_cli",
+    "primary_model": "sonnet",
+    "secondary_model": "sonnet",
+    "reasoning_model": "sonnet",
+    "fast_reasoning_model": "haiku",
+    "coder_model": "sonnet",
     "temperature": 0.0,
     "base_url": "http://localhost:11434",
-    "timeout": 360
+    "timeout": 900
   },
   "execution": {
     "default_timeout": 800
   },
   "streamlit": {
     "api_url": "http://localhost:8000"
-
+  },
+  "llm_ollama_backup": {
+    "provider": "ollama",
+    "primary_model": "gpt-oss:120b-cloud",
+    "secondary_model": "minimax-m3.1-flash:cloud",
+    "reasoning_model": "deepseek-v4.1-flash:cloud",
+    "fast_reasoning_model": "glm-5.3-flash:cloud",
+    "coder_model": "deepseek-v4.1-flash:cloud",
+    "temperature": 0.0,
+    "base_url": "http://localhost:11434",
+    "timeout": 360
   }
 }
