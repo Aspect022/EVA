@@ -38,6 +38,9 @@ You receive:
 ### Important Rules
 
 - **Order matters.** The timeline must be strictly chronological.
+- **Fill in `timestamp`.** Put the time of each event in its own field, not in the description.
+- **Start before the trouble.** Include releases, restarts and config changes, and the moment a metric began to move.
+- **Keep descriptions short.** One sentence, at most 20 words.
 - **Be specific.** Reference exact timestamps, service names, and error messages.
 - **Do not guess root causes yet.** Describe WHAT happened and WHEN, not WHY.
 - **Cap timeline events at 50** — prioritize ERROR/CRITICAL events and the earliest warnings.

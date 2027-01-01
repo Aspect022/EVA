@@ -2,16 +2,23 @@
 LOM Analysis Ledger Schema — Logging, Monitoring & Observability
 Separate from GAL (CSV pipeline). Used for Root Cause Analysis of system data.
 """
-from pydantic import BaseModel, Field, field_validator
+import re
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 
 
 def _coerce_to_list(v):
+    """Accept a string or a list. Only a list of short names is split at its commas: a sentence stays whole."""
     if v is None:
         return []
     if isinstance(v, str):
-        return [item.strip() for item in v.split(",") if item.strip()]
+        lines = [line.strip(" -*\t") for line in v.splitlines() if line.strip(" -*\t")]
+        if len(lines) > 1:
+            return lines
+        items = [item.strip() for item in v.split(",") if item.strip()]
+        return items if all(len(item.split()) <= 4 for item in items) else [v.strip()]
     return v
 
 
@@ -171,6 +178,15 @@ class TimelineEvent(BaseModel):
     description: str = Field(default="")
     evidence_ref: str = Field(default="", description="Reference to Section 2/3/4 entry")
 
+    @model_validator(mode="after")
+    def time_from_description(self):
+        """Models often write the time into the text and leave the field empty."""
+        found = re.match(r"\s*(\d{4}-\d{2}-\d{2}T[\d:.]+Z?)\s*(?:(?:to|-)\s*\S+Z)?\s*:?\s*", self.description)
+        if found:
+            self.timestamp = self.timestamp or found.group(1)
+            self.description = self.description[found.end():] or self.description
+        return self
+
 
 class TimelineReconstruction(BaseModel):
     """LOM Section 5 — Chronological event timeline merging all sources."""
@@ -229,7 +245,7 @@ class RCAHypothesis(BaseModel):
     affected_components: Optional[List[str]] = Field(default_factory=list)
     plausibility: str = Field(default="Moderate", description="High, Moderate, Low")
     reasoning: str = Field(default="")
-    five_whys: Optional[List[str]] = Field(default_factory=list, description="5-Whys analysis chain")
+    five_whys: Optional[List[str]] = Field(default_factory=list, description="5-Whys chain. A JSON array with one item per step, each a question and its answer")
     confidence_note: str = Field(default="")
 
     @field_validator("supporting_evidence", "contradicting_evidence", "affected_components", "five_whys", mode="before")

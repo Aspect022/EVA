@@ -9,6 +9,10 @@ import { QuestionBuilder } from "@/components/pipeline/QuestionBuilder";
 import { VisualizationGallery } from "@/components/pipeline/VisualizationGallery";
 import { KPIDashboard } from "@/components/pipeline/KPIDashboard";
 import { ReportView } from "@/components/pipeline/ReportView";
+import {
+  InvestigationView,
+  type LomLedger,
+} from "@/components/pipeline/InvestigationView";
 import { MLResultsView } from "@/components/pipeline/MLResultsView";
 import { GlobalAgenticLedger } from "@/components/gal/GlobalAgenticLedger";
 import { Play, CheckCircle2 } from "lucide-react";
@@ -46,6 +50,7 @@ function DashboardContent() {
     dashboardData,
     reportData,
     mlDetails,
+    lomGalData,
     quickModeAvailable,
     quickModeEnabled,
     setQuickModeEnabled,
@@ -320,9 +325,9 @@ function DashboardContent() {
       case "lom_profile":
         return (
           <PhaseAction
-            title="LOM Profiling"
-            description="LOM Profiler will parse your logs and extract structured metrics."
-            agentLabel="LOM Profiler"
+            title="Read the files"
+            description="EVA counts the errors, follows the measurements and reads the code and settings."
+            agentLabel="Log profiler"
             isExecuting={isExecuting}
             onRun={runLomProfile}
           />
@@ -331,9 +336,9 @@ function DashboardContent() {
       case "lom_timeline":
         return (
           <PhaseAction
-            title="LOM Timeline & RCA"
-            description="LOM RCA Engine will reconstruct the incident timeline and propose root causes."
-            agentLabel="LOM RCA Engine"
+            title="Find the cause"
+            description="EVA puts everything in order of time, then looks for what speaks for and against each possible cause."
+            agentLabel="Timeline and cause agents"
             isExecuting={isExecuting}
             onRun={runLomTimeline}
           />
@@ -342,27 +347,29 @@ function DashboardContent() {
       case "lom_report":
         return (
           <PhaseAction
-            title="LOM Final Report"
-            description="LOM Report Gen will compile the findings into a formal RCA report."
-            agentLabel="LOM Report Gen"
+            title="Write the report"
+            description="EVA explains what happened and what to do now."
+            agentLabel="Report writer"
             isExecuting={isExecuting}
             onRun={runLomReport}
           />
         );
 
       case "lom_report_results":
-        return reportData ? (
-          <ReportView
-            narrative={reportData.narrative}
-            citations={reportData.citations}
-            communicatedRecommendations={
-              reportData.communicated_recommendations
-            }
-            stakeholderCalibration={reportData.stakeholder_calibration}
-            onNext={advanceFromResults}
+        return reportData && lomGalData ? (
+          <InvestigationView
+            ledger={lomGalData as LomLedger}
+            report={{
+              narrative: reportData.narrative,
+              citations: reportData.citations,
+              communicatedRecommendations:
+                reportData.communicated_recommendations,
+              stakeholderCalibration: reportData.stakeholder_calibration,
+              onNext: advanceFromResults,
+            }}
           />
         ) : (
-          <LoadingState message="Loading LOM report..." />
+          <LoadingState message="Loading the report..." />
         );
 
       case "complete":
@@ -402,7 +409,7 @@ function DashboardContent() {
 
   return (
     <div className="h-full flex flex-col relative">
-      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-72 px-4">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-72 md:px-4">
         <AnimatePresence mode="wait">
           <motion.div key={currentPhase} {...phaseTransition}>
             {renderPhaseContent()}

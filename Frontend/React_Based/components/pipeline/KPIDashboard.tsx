@@ -88,7 +88,10 @@ export function KPIDashboard({
           {kpis.length} KPIs • {alerts.length} Alerts • {recommendations.length} Recommendations
         </p>
         {overallReasoning && (
-          <p className="text-white/30 text-xs max-w-2xl mx-auto italic">{overallReasoning}</p>
+          <details className="text-white/70 text-sm max-w-2xl mx-auto">
+            <summary className="cursor-pointer">How this was put together</summary>
+            <p className="mt-2 text-left">{overallReasoning}</p>
+          </details>
         )}
       </motion.div>
 
@@ -112,7 +115,7 @@ export function KPIDashboard({
                 <p className={`font-bold text-white ${String(kpi.value).length > 40 ? "text-base leading-snug" : "text-2xl"}`}>
                   {formatValue(kpi.value)}
                 </p>
-                <p className="text-xs text-white/50 leading-relaxed">{kpi.justification}</p>
+                <p className="text-sm text-white/70 leading-relaxed">{kpi.justification}</p>
                 {kpi.derivation_source && (
                   <p className="text-[10px] text-white/30 font-mono">Source: {kpi.derivation_source}</p>
                 )}

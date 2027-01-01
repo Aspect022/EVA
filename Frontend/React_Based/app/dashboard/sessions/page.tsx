@@ -28,8 +28,11 @@ export default function SessionsPage() {
     loadSessions()
   }, [])
 
-  const getProgress = (s: SessionInfo) => {
-    const steps = [
+  // A log investigation has three steps of its own
+  const getSteps = (s: SessionInfo) =>
+    s.has_lom_data
+      ? [s.has_lom_profile, s.has_lom_rca, s.has_lom_report]
+      : [
       s.has_identity,
       s.has_intent,
       s.has_integrity,
@@ -40,10 +43,13 @@ export default function SessionsPage() {
       s.has_dashboard,
       s.has_report,
     ]
-    return steps.filter(Boolean).length
-  }
 
   const getPhaseLabel = (s: SessionInfo) => {
+    if (s.has_lom_data) {
+      if (s.has_lom_report) return "Complete"
+      if (s.has_lom_rca) return "Report Pending"
+      return s.has_lom_profile ? "Cause Pending" : "Reading Pending"
+    }
     if (s.has_report) return "Complete"
     if (s.has_dashboard) return "Report Pending"
     if (s.has_visualizations) return "Dashboard Pending"
@@ -92,7 +98,8 @@ export default function SessionsPage() {
       ) : (
         <div className="space-y-3">
           {sessions.map((session) => {
-            const progress = getProgress(session)
+            const steps = getSteps(session)
+            const progress = steps.filter(Boolean).length
             const phase = getPhaseLabel(session)
 
             return (
@@ -110,7 +117,7 @@ export default function SessionsPage() {
                       {session.session_id.slice(0, 12)}...
                     </p>
                     <p className="text-xs text-white/40 mt-0.5">
-                      {session.csv_file || "No file"} · {phase}
+                      {session.csv_file || (session.has_lom_data ? `Log investigation, ${session.lom_file_count} files` : "No file")} · {phase}
                     </p>
                   </div>
                 </div>
@@ -118,7 +125,7 @@ export default function SessionsPage() {
                 <div className="flex items-center gap-4">
                   {/* Progress bar */}
                   <div className="hidden sm:flex items-center gap-1">
-                    {Array.from({ length: 9 }).map((_, i) => (
+                    {Array.from({ length: steps.length }).map((_, i) => (
                       <div
                         key={i}
                         className={`w-3 h-1.5 rounded-full transition-colors ${
@@ -127,7 +134,7 @@ export default function SessionsPage() {
                       />
                     ))}
                   </div>
-                  <span className="text-xs font-mono text-white/40">{progress}/9</span>
+                  <span className="text-xs font-mono text-white/40">{progress}/{steps.length}</span>
                   <ArrowRight className="w-4 h-4 text-white/20 group-hover:text-white transition-colors" />
                 </div>
               </div>

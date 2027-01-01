@@ -65,7 +65,10 @@ export function VisualizationGallery({
           {totalFailed > 0 && <span className="text-amber-400"> • {totalFailed} failed</span>}
         </p>
         {overallReasoning && (
-          <p className="text-white/30 text-xs max-w-2xl mx-auto italic">{overallReasoning}</p>
+          <details className="text-white/70 text-sm max-w-2xl mx-auto">
+            <summary className="cursor-pointer">Why these charts</summary>
+            <p className="mt-2 text-left">{overallReasoning}</p>
+          </details>
         )}
       </motion.div>
 
@@ -92,10 +95,10 @@ export function VisualizationGallery({
 
             {/* Info */}
             <div className="px-5 pb-5 space-y-2 border-t border-white/[0.04] pt-4">
-              <h3 className="text-sm font-semibold text-white leading-snug">{viz.question}</h3>
-              <p className="text-xs text-white/50 leading-relaxed">{viz.interpretation}</p>
+              <h3 className="text-base font-semibold text-white leading-snug">{viz.question}</h3>
+              <p className="text-sm text-white/75 leading-relaxed"><strong className="text-white">Expected: </strong>{viz.interpretation}</p>
               {viz.confidence_note && (
-                <p className="text-xs text-amber-400/60 italic">{viz.confidence_note}</p>
+                <p className="text-sm text-amber-400/90">{viz.confidence_note}</p>
               )}
               <div className="flex items-center gap-2 pt-1">
                 <span className="px-2 py-0.5 rounded-md bg-white/[0.04] text-[10px] font-mono text-white/40 uppercase">

@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState, useRef, useEffect, useCallback } from "react"
 import { ChevronUp, ChevronDown, Terminal, CheckCircle2, GripHorizontal } from "lucide-react"
 import { useSession, PIPELINE_PHASES } from "@/lib/session-context"
@@ -7,13 +8,17 @@ import { useSession, PIPELINE_PHASES } from "@/lib/session-context"
 export function GlobalAgenticLedger() {
   const [isExpanded, setIsExpanded] = useState(false)
   const [panelHeight, setPanelHeight] = useState(256)
-  const { currentPhase, logs, isExecuting } = useSession()
+  const { currentPhase, logs, isExecuting, isLom, sessionId } = useSession()
   const logEndRef = useRef<HTMLDivElement>(null)
   const isDragging = useRef(false)
   const dragStartY = useRef(0)
   const dragStartHeight = useRef(0)
 
-  const currentIdx = PIPELINE_PHASES.findIndex(p => p.id === currentPhase)
+  // Data analysis and log investigation have their own steps
+  const phases = PIPELINE_PHASES.filter(p =>
+    p.id === "upload" || p.id === "complete" || p.id.startsWith("lom_") === (isLom || currentPhase.startsWith("lom_"))
+  )
+  const currentIdx = phases.findIndex(p => p.id === currentPhase)
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
@@ -71,7 +76,7 @@ export function GlobalAgenticLedger() {
         </div>
         
         <div className="hidden md:flex items-center gap-2 overflow-x-auto custom-scrollbar px-4 flex-1 justify-center">
-          {PIPELINE_PHASES.slice(0, -1).map((phase, idx) => {
+          {phases.slice(0, -1).map((phase, idx) => {
             const isCompleted = idx < currentIdx
             const isCurrent = idx === currentIdx
             return (
@@ -89,7 +94,7 @@ export function GlobalAgenticLedger() {
                   {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
                 </div>
                 
-                {idx < PIPELINE_PHASES.length - 2 && (
+                {idx < phases.length - 2 && (
                   <div className={`h-[1px] w-4 ${
                     isCompleted ? "bg-[#3B82F6]/40" : "bg-white/[0.06]"
                   }`} />
@@ -99,7 +104,7 @@ export function GlobalAgenticLedger() {
           })}
         </div>
 
-        <button className="p-1 rounded text-white/40 hover:text-white">
+        <button aria-label={isExpanded ? "Close the ledger" : "Open the ledger"} className="p-1 rounded text-white/40 hover:text-white">
           {isExpanded ? <ChevronDown className="w-5 h-5" /> : <ChevronUp className="w-5 h-5" />}
         </button>
       </div>
@@ -109,6 +114,14 @@ export function GlobalAgenticLedger() {
           className="bg-[#050a10] overflow-y-auto p-4 font-mono text-sm custom-scrollbar"
           style={{ height: panelHeight }}
         >
+          {!isLom && (
+            <Link
+              href={sessionId ? `/dashboard/ledger?session=${sessionId}` : "/dashboard/ledger"}
+              className="inline-block mb-3 text-[#F97316] underline underline-offset-4"
+            >
+              Read every decision
+            </Link>
+          )}
           <ul className="space-y-1.5">
             {logs.length === 0 && (
               <li className="text-white/40 italic">Awaiting initialization...</li>

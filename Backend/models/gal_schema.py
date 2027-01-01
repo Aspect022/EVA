@@ -12,11 +12,15 @@ from Backend.mlrl.schemas import (
 
 
 def _coerce_to_list(v):
-    """Accept a string and split into list, or pass through lists."""
+    """Accept a string or a list. Only a list of short names is split at its commas: a sentence stays whole."""
     if v is None:
         return []
     if isinstance(v, str):
-        return [item.strip() for item in v.split(",") if item.strip()]
+        lines = [line.strip(" -*\t") for line in v.splitlines() if line.strip(" -*\t")]
+        if len(lines) > 1:
+            return lines
+        items = [item.strip() for item in v.split(",") if item.strip()]
+        return items if all(len(item.split()) <= 4 for item in items) else [v.strip()]
     return v
 
 

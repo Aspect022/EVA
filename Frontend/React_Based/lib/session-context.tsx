@@ -36,13 +36,13 @@ export const PIPELINE_PHASES = [
   { id: "rg", label: "Final Report", agent: "RG" },
   { id: "rg_results", label: "Report View", agent: "RG" },
   // LOM specific phases
-  { id: "lom_profile", label: "LOM Profile", agent: "LOM Profiler" },
-  { id: "lom_timeline", label: "Timeline & RCA", agent: "LOM RCA Engine" },
-  { id: "lom_report", label: "Final LOM Report", agent: "LOM Report Gen" },
+  { id: "lom_profile", label: "Read the files", agent: "Log profiler" },
+  { id: "lom_timeline", label: "Find the cause", agent: "Cause finder" },
+  { id: "lom_report", label: "Write the report", agent: "Report writer" },
   {
     id: "lom_report_results",
-    label: "LOM Report View",
-    agent: "LOM Report Gen",
+    label: "Result",
+    agent: "Report writer",
   },
   { id: "complete", label: "Complete", agent: "—" },
 ] as const;
@@ -94,7 +94,7 @@ interface SessionState {
 
 interface SessionContextType extends SessionState {
   addLog: (agent: string, message: string, type: LogEntry["type"]) => void;
-  createAndUpload: (file: File) => Promise<void>;
+  createAndUpload: (files: File[]) => Promise<void>;
   runPhase1a: () => Promise<void>;
   submitUserAnswers: (answers: Record<string, string>) => Promise<void>;
   runPhase1b: () => Promise<void>;
@@ -177,7 +177,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const createAndUpload = useCallback(
-    async (file: File) => {
+    async (files: File[]) => {
+      // One CSV is a dataset. Anything else, or several files together, is a system to investigate.
+      const isLomUpload =
+        files.length > 1 || !files[0].name.toLowerCase().endsWith(".csv");
+      const fileName =
+        files.length > 1 ? `${files.length} files` : files[0].name;
       setExecuting(true);
       try {
         addLog("SYSTEM", "Creating session...", "info");
@@ -189,20 +194,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           "success",
         );
 
-        addLog("SYSTEM", `Uploading ${file.name}...`, "info");
+        addLog("SYSTEM", `Uploading ${fileName}...`, "info");
 
         let uploadResult;
-        const isLomUpload = !file.name.toLowerCase().endsWith(".csv");
-
         if (isLomUpload) {
-          uploadResult = await api.uploadLomDataset(session.session_id, [file]);
+          uploadResult = await api.uploadLomDataset(session.session_id, files);
         } else {
-          uploadResult = await api.uploadDataset(session.session_id, file);
+          uploadResult = await api.uploadDataset(session.session_id, files[0]);
         }
 
         setState((prev) => ({
           ...prev,
-          csvFileName: file.name,
+          csvFileName: fileName,
           isLom: isLomUpload,
           // Reset any previous fast/quick mode hints for this new upload
           quickModeAvailable: false,
@@ -213,7 +216,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
         addLog(
           "SYSTEM",
-          `File "${file.name}" uploaded successfully`,
+          `Uploaded ${fileName}`,
           "success",
         );
 
@@ -239,7 +242,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             const candidates = sessions.filter(
               (s) =>
                 s.session_id !== session.session_id &&
-                s.csv_file === file.name &&
+                !isLomUpload &&
+                s.csv_file === fileName &&
                 (s.has_report ||
                   s.has_dashboard ||
                   s.has_visualizations ||

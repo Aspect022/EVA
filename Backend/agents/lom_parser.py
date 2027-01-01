@@ -46,6 +46,9 @@ LOG_LEVEL_PATTERN = re.compile(
 # Max lines to send to LLM for any single source
 MAX_PREVIEW_LINES = 200
 MAX_LOG_ENTRIES = 5000
+RARE_LINE = 5  # A kind of message seen this often or less is worth showing in full
+METRIC_STEPS = 30  # Points per metric, so that the model sees when a value began to move
+MAX_CODE_CHARS = 6000
 
 
 @dataclass
@@ -501,12 +504,23 @@ class LOMParser:
                     ts = f"[{e.timestamp}] " if e.timestamp else ""
                     parts.append(f"  {ts}{e.level} ({e.source}): {e.message[:200]}")
 
-            # Show a sample of info logs for context
+            # Normal entries: every rare one (a release, a restart), and one example of each common one
             if infos:
-                parts.append(f"\n--- INFO/DEBUG entries (showing {min(20, len(infos))} of {len(infos)} for context) ---")
-                for e in infos[:20]:
+                kinds = {}
+                for e in infos:
+                    kinds.setdefault((e.source, re.sub(r"\d+", "#", e.message)), []).append(e)
+                rare = sorted((e for group in kinds.values() if len(group) <= RARE_LINE for e in group),
+                              key=lambda e: e.timestamp or "")
+                common = [group for group in kinds.values() if len(group) > RARE_LINE]
+                parts.append(f"\n--- INFO/DEBUG entries that are rare (showing {min(60, len(rare))} of {len(rare)}) ---")
+                for e in rare[:60]:
                     ts = f"[{e.timestamp}] " if e.timestamp else ""
-                    parts.append(f"  {ts}{e.level} ({e.source}): {e.message[:150]}")
+                    parts.append(f"  {ts}{e.level} ({e.source}): {e.message[:200]}")
+                parts.append("\n--- INFO/DEBUG entries that repeat (first and last of each kind) ---")
+                for group in sorted(common, key=len, reverse=True)[:15]:
+                    for e in (group[0], group[-1]):
+                        ts = f"[{e.timestamp}] " if e.timestamp else ""
+                        parts.append(f"  {ts}{e.level} ({e.source}): {e.message[:150]}  [{len(group)} like this]")
 
         # Metric summary
         if doc.metric_points:
@@ -520,6 +534,12 @@ class LOMParser:
             for name, values in list(metrics.items())[:20]:
                 parts.append(f"  - {name}: min={min(values):.2f}, max={max(values):.2f}, "
                              f"mean={sum(values)/len(values):.2f}, count={len(values)}")
+                points = sorted((p for p in doc.metric_points if p.metric_name == name and p.timestamp),
+                                key=lambda p: p.timestamp)
+                if points:
+                    step = max(1, len(points) // METRIC_STEPS)
+                    parts.append("    over time: " + ", ".join(
+                        f"{p.timestamp}={p.value:g}" for p in points[::step]))
 
         # Code artifacts
         if doc.code_artifacts:
@@ -532,14 +552,14 @@ class LOMParser:
                     parts.append(f"  Error: {ca.error_type}: {ca.error_message}")
                 if ca.functions_detected:
                     parts.append(f"  Functions: {', '.join(ca.functions_detected[:20])}")
-                parts.append(f"  Preview:\n{ca.content_preview[:500]}")
+                parts.append(f"  Code:\n{ca.content_preview[:MAX_CODE_CHARS]}")
 
         # Config artifacts
         if doc.config_artifacts:
             parts.append(f"\n=== CONFIG FILES ({len(doc.config_artifacts)} files) ===")
             for ca in doc.config_artifacts:
                 parts.append(f"\n--- {ca.filename} ---")
-                parts.append(ca.content_preview[:500])
+                parts.append(ca.content_preview[:MAX_CODE_CHARS])
 
         # Raw JSON objects not classified as logs/metrics
         raw_unclassified = len(doc.raw_json_objects) - len(doc.log_entries) - len(doc.metric_points)

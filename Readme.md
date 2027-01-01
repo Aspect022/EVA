@@ -9,7 +9,7 @@
 
 [![Watch the EVA demo](Docs/demo-cover.jpg)](https://jayeshrl.vercel.app/demos/eva.mp4)
 
-**[Watch the 88-second demo](https://jayeshrl.vercel.app/demos/eva.mp4)**
+**[Watch the four-minute demo](https://jayeshrl.vercel.app/demos/eva.mp4)**
 
 *An autonomous exploratory visual analyst.*
 <br>
@@ -29,6 +29,8 @@ Every action EVA takes is logged in an append-only **Global Analysis Ledger (GAL
 | 🎯 **Intent Inference (QBII)** | Understands analytical goals and stakeholder context. |
 | 🛠️ **Data Repair (DRIL)** | Fixes missing values, duplicates, and outliers with explicit reasoning written to the GAL. |
 | 💡 **Hypothesis Engine (IHE)** | Generates plausible real-world hypotheses per observation, with a strict Human-In-The-Loop (HITL) pause for user validation. |
+| 📖 **Ledger page** | Read every decision on the website: what changed in the data, the ideas with evidence for and against, and the models it tried. |
+| 🔎 **Log investigation (LOM)** | Give it logs, metrics, code and settings together. It builds the timeline, weighs the possible causes and says what to do. |
 | 🤖 **Machine Learning Layer (MLRL)**| Containerized, evidence-bound ML execution triggered only after hypothesis authorization. |
 
 ---
@@ -54,20 +56,29 @@ Activate your Python Virtual Environment:
 <summary><b>2️⃣ Running the System</b></summary>
 <br>
 
-You will need two terminal windows running simultaneously to start both the backend API and frontend UI.
+You need two terminals: one for the backend, one for the website.
 
-**⚡ Terminal A: Backend (FastAPI)**
+**⚡ Terminal A: backend (FastAPI)**
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn Backend.api.main:app --reload
+.\.venv\Scripts\python.exe -m uvicorn Backend.api.main:app --port 8000
 ```
-> 📍 **API URL**: `http://localhost:8000`  
-> 📖 **API Docs**: `http://localhost:8000/docs`
+> 📖 **API docs**: `http://localhost:8000/docs`
 
-**🖥️ Terminal B: Frontend (Streamlit / React)**
+**🖥️ Terminal B: website (Next.js)**
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run Frontend\streamlit_app.py
+cd Frontend\React_Based
+npm install
+npm run dev
 ```
-> 🌐 **UI URL**: `http://localhost:8502`
+> 🌐 **Website**: `http://localhost:3000`
+
+An older Streamlit interface is still there: `python -m streamlit run Frontend\streamlit_app.py`.
+
+**🧪 Tests**
+```powershell
+pip install pytest
+python -m pytest Backend/tests
+```
 </details>
 
 ---

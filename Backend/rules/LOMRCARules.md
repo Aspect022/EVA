@@ -46,6 +46,7 @@ For each hypothesis:
 
 ### Important Rules
 
+- **Write for a busy engineer.** One or two short sentences per field. Lists are JSON arrays with one point per item.
 - **Generate 2-5 hypotheses** ranked by plausibility. Prefer quality over quantity.
 - **Always identify a primary suspect** — the single most likely root cause.
 - **Evidence chains must be traceable.** Every link must reference real data from the LOM_GAL sections.

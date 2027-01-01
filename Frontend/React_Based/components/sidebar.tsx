@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -13,12 +13,14 @@ import {
   MessageSquare,
   GitBranch,
   Archive,
+  ScrollText,
 } from "lucide-react";
 import { useSession } from "@/lib/session-context";
 
 const navItems = [
   { name: "Pipeline", href: "/dashboard", icon: Workflow },
   { name: "Sessions", href: "/dashboard/sessions", icon: FolderOpen },
+  { name: "Ledger", href: "/dashboard/ledger", icon: ScrollText },
   { name: "Chat Assistant", href: "/dashboard/chat", icon: MessageSquare },
   { name: "Records", href: "/dashboard/records", icon: Archive },
 ];
@@ -65,13 +67,20 @@ export function Sidebar() {
   const pathname = usePathname();
   const { sessionId } = useSession();
 
+  // On a phone the menu starts small, and gets small again after a choice
+  useEffect(() => {
+    if (window.innerWidth < 768) setIsCollapsed(true);
+  }, [pathname]);
+
   return (
     <motion.aside
       initial="hidden"
       animate="visible"
       variants={sidebarVariants}
-      className={`relative h-screen bg-black border-r border-white/[0.06] transition-all duration-300 flex flex-col ${
-        isCollapsed ? "w-20" : "w-64"
+      className={`h-screen shrink-0 bg-black border-r border-white/[0.06] transition-all duration-300 flex flex-col ${
+        isCollapsed
+          ? "relative w-14 md:w-20"
+          : "absolute inset-y-0 left-0 z-50 w-64 md:relative"
       }`}
     >
       {/* Logo area */}
@@ -118,9 +127,11 @@ export function Sidebar() {
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
           onClick={() => setIsCollapsed(!isCollapsed)}
+          aria-label={isCollapsed ? "Open the menu" : "Close the menu"}
+          aria-expanded={!isCollapsed}
           className={`p-1.5 rounded-lg hover:bg-white/[0.06] text-white/40 hover:text-white transition-colors ${
             isCollapsed
-              ? "absolute -right-4 top-5 bg-black border border-white/[0.06] shadow-lg"
+              ? "absolute -right-4 top-5 z-10 bg-black border border-white/[0.06] shadow-lg"
               : ""
           }`}
         >
