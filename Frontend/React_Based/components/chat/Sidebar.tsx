@@ -60,13 +60,13 @@ export function ChatSidebar({
           className="text-lg font-bold text-white tracking-widest uppercase mb-4"
           style={MONO_FONT}
         >
-          Chat Contexts
+          Your analyses
         </h2>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
           <input
             type="text"
-            placeholder="Search sessions..."
+            placeholder="Search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-white/5 border border-white/10 rounded-lg py-2 pl-9 pr-4 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#F97316]/50 transition-colors"
@@ -87,7 +87,7 @@ export function ChatSidebar({
             className="p-4 text-center text-sm text-white/40 font-mono"
             style={MONO_FONT}
           >
-            No sessions found.
+            No analyses found.
           </div>
         ) : (
           filteredSessions.map((session) => (

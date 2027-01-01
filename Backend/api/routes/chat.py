@@ -1,5 +1,6 @@
 import os
 import json
+import re
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -19,6 +20,45 @@ class ChatRequest(BaseModel):
     session_id: str
     messages: List[ChatMessage]
 
+# What a reader may ask about. Chart code, file paths and settings stay out: they are long and answer nothing.
+SECTIONS = {
+    "user_intent": ("analytical_goal", "decision_supported", "stakeholder_type"),
+    "dataset_identity": ("domain", "n_rows", "n_features", "row_meaning", "misinterpretation_risks"),
+    "data_integrity": ("modifications",),
+    "exploratory_findings": None,
+    "hypotheses": ("hypotheses",),
+    "feature_plan": ("overall_reasoning",),
+    "dashboard_plan": ("kpis", "recommendations"),
+}
+NOT_NEEDED = re.compile(r"code|script|path|config|html|stdout|stderr")
+
+
+def shorten(value, max_text=500, max_items=25):
+    """Drop empty and technical parts, and cut very long ones."""
+    if isinstance(value, str):
+        return value if len(value) <= max_text else value[:max_text] + "..."
+    if isinstance(value, list):
+        return [shorten(item) for item in value[:max_items]]
+    if isinstance(value, dict):
+        return {k: shorten(v) for k, v in value.items() if v not in (None, "", [], {}) and not NOT_NEEDED.search(k)}
+    return value
+
+
+def describe_analysis(gal: dict) -> str:
+    """The report and the decisions behind it, short enough to send with every question."""
+    parts = []
+    for name, fields in SECTIONS.items():
+        section = gal.get(name)
+        if isinstance(section, dict):
+            section = shorten({k: v for k, v in section.items() if fields is None or k in fields})
+            if section:
+                parts.append(f"### {name}\n{json.dumps(section, ensure_ascii=False)}")
+    report = (gal.get("report_memory") or {}).get("narrative")
+    if report:
+        parts.append(f"### Final report\n{report}")
+    return "\n\n".join(parts)
+
+
 @router.get("/sessions")
 def get_available_sessions():
     """
@@ -31,34 +71,22 @@ def get_available_sessions():
     sessions = []
     for session_path in sessions_dir.iterdir():
         if session_path.is_dir():
-            session_id = session_path.name
-            
-            # Read metadata.json if exists
-            metadata_path = session_path / "metadata.json"
-            metadata = {}
-            if metadata_path.exists():
-                try:
-                    with open(metadata_path, 'r', encoding='utf-8') as f:
-                        metadata = json.load(f)
-                except Exception:
-                    pass
-            
-            # Read gal.json if exists to get the main goal
             gal_path = session_path / "gal.json"
-            goal = "Unknown Goal"
-            if gal_path.exists():
-                try:
-                    with open(gal_path, 'r', encoding='utf-8') as f:
-                        gal_data = json.load(f)
-                        goal = gal_data.get("main_goal", "Unknown Goal")
-                except Exception:
-                    pass
-            
+            try:
+                gal_data = json.loads(gal_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            # Sessions that never got to an analysis have nothing to talk about
+            if not (gal_data.get("exploratory_findings") or gal_data.get("report_memory")):
+                continue
+
+            snapshot = session_path / "dataset_snapshot"
+            files = sorted(snapshot.glob("*.csv")) if snapshot.is_dir() else []
             sessions.append({
-                "session_id": session_id,
-                "name": metadata.get("name", f"Session {session_id[:8]}"),
-                "timestamp": metadata.get("created_at", "Unknown"),
-                "goal": goal
+                "session_id": session_path.name,
+                "name": files[0].stem.replace("-", " ").replace("_", " ") if files else "Dataset",
+                "timestamp": gal_data.get("created_at") or "Unknown",
+                "goal": (gal_data.get("user_intent") or {}).get("analytical_goal") or "Unknown Goal"
             })
             
     # Sort by timestamp descending if possible
@@ -71,7 +99,10 @@ def chat_completion(request: ChatRequest):
     """
     Handles chat interaction using the context of a specific session.
     """
-    session_dir = Path(f"eva_sessions/{request.session_id}")
+    # Only a plain session name, never a path to another folder
+    if not re.fullmatch(r"[\w-]+", request.session_id):
+        raise HTTPException(status_code=404, detail="Session not found")
+    session_dir = Path("eva_sessions") / request.session_id
     
     if not session_dir.exists():
         raise HTTPException(status_code=404, detail="Session not found")
@@ -84,11 +115,10 @@ def chat_completion(request: ChatRequest):
     if gal_path.exists():
         try:
             with open(gal_path, 'r', encoding='utf-8') as f:
-                gal_data = json.load(f)
-                context_parts.append(f"### Goal Analytical Ledger (GAL):\n{json.dumps(gal_data, indent=2)}")
+                context_parts.append(describe_analysis(json.load(f)))
         except Exception:
             pass
-            
+
     # Load Pipeline State
     state_path = session_dir / "pipeline_state.json"
     if state_path.exists():
@@ -118,7 +148,9 @@ def chat_completion(request: ChatRequest):
         "The user is asking questions about a specific data science session. "
         "You have full access to the context of this session below.\n\n"
         "Use this context to answer their questions accurately, clearly, and concisely. "
-        "If they ask for insights, refer specifically to the data and goals defined in the context.\n\n"
+        "If they ask for insights, refer specifically to the data and goals defined in the context. "
+        "If the context does not contain the answer, say so. "
+        "Write plain sentences without markdown, at most 90 words.\n\n"
         "SESSION CONTEXT:\n"
         "===============\n"
         f"{system_context}\n"

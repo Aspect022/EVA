@@ -13,44 +13,44 @@ interface ChatWindowProps {
   sessionId: string;
 }
 
+const GREETING: Message = {
+  role: "assistant",
+  content: "I have read this analysis. What would you like to know?",
+};
+
+const QUESTIONS = [
+  "What were the most important findings?",
+  "What did EVA change in the data?",
+  "What should I be careful about?",
+];
+
 const MONO_FONT = {
   fontFamily: "var(--font-fira-code, 'Fira Code', monospace)",
 };
 
 export function ChatWindow({ sessionId }: ChatWindowProps) {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: "assistant",
-      content:
-        "Session context actively loaded. What insights would you like to uncover?",
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   useEffect(() => {
     // Reset messages when session changes
-    setMessages([
-      {
-        role: "assistant",
-        content: `Session limits synchronized: ${sessionId.slice(0, 8)}. Awaiting interrogation parameters.`,
-      },
-    ]);
+    setMessages([GREETING]);
   }, [sessionId]);
 
   useEffect(() => {
     scrollToBottom();
   }, [messages, isTyping]);
 
-  const handleSend = async () => {
-    if (!input.trim() || isTyping) return;
+  const handleSend = async (question = input) => {
+    if (!question.trim() || isTyping) return;
 
-    const userMsg: Message = { role: "user", content: input.trim() };
+    const userMsg: Message = { role: "user", content: question.trim() };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setIsTyping(true);
@@ -82,7 +82,7 @@ export function ChatWindow({ sessionId }: ChatWindowProps) {
           ...prev,
           {
             role: "assistant",
-            content: "Error: Unable to connect to inference pipeline.",
+            content: "The AI couldn't answer. Check that a model is set up in the backend, then ask again.",
           },
         ]);
       }
@@ -92,7 +92,7 @@ export function ChatWindow({ sessionId }: ChatWindowProps) {
         ...prev,
         {
           role: "assistant",
-          content: "Error: Network anomaly during transmission.",
+          content: "The backend can't be reached. Start it, then ask again.",
         },
       ]);
     } finally {
@@ -120,14 +120,14 @@ export function ChatWindow({ sessionId }: ChatWindowProps) {
               className="text-white/90 font-medium font-mono"
               style={MONO_FONT}
             >
-              Analysis AI
+              Ask about this analysis
             </h3>
             <div className="flex items-center gap-2 text-xs text-emerald-400 mt-0.5">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              Conduit Active
+              Answers come from the saved results
             </div>
           </div>
         </div>
@@ -195,11 +195,24 @@ export function ChatWindow({ sessionId }: ChatWindowProps) {
                   className="text-xs text-white/40 font-mono tracking-widest"
                   style={MONO_FONT}
                 >
-                  COMPUTING...
+                  Reading the results
                 </span>
               </div>
             </div>
           </motion.div>
+        )}
+        {messages.length === 1 && !isTyping && (
+          <div className="flex flex-wrap gap-2 pl-12">
+            {QUESTIONS.map((question) => (
+              <button
+                key={question}
+                onClick={() => handleSend(question)}
+                className="rounded-full border border-white/15 px-4 py-2 text-sm text-white/80 transition-colors hover:border-[#F97316]/60 hover:text-white"
+              >
+                {question}
+              </button>
+            ))}
+          </div>
         )}
         <div ref={messagesEndRef} />
       </div>
@@ -211,13 +224,15 @@ export function ChatWindow({ sessionId }: ChatWindowProps) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type your query... (Shift+Enter for new line)"
+            aria-label="Your question"
+            placeholder="Ask a question"
             className="flex-1 max-h-48 min-h-[44px] bg-transparent resize-none p-3 text-[15px] text-white/90 placeholder:text-white/30 focus:outline-none custom-scrollbar"
             rows={1}
             style={{ minHeight: "44px" }}
           />
           <button
-            onClick={handleSend}
+            onClick={() => handleSend()}
+            aria-label="Send"
             disabled={!input.trim() || isTyping}
             className={`p-3 rounded-xl mb-1 mr-1 transition-all duration-200 flex items-center justify-center ${
               !input.trim() || isTyping
@@ -230,10 +245,8 @@ export function ChatWindow({ sessionId }: ChatWindowProps) {
         </div>
         <div className="text-center mt-2">
           <span
-            className="text-[10px] text-white/20 font-mono uppercase tracking-[0.2em]"
-            style={MONO_FONT}
-          >
-            AI Models Can Fabricate Insights. Verify Findings.
+            className="text-xs text-white/50">
+            AI can be wrong. Check important answers in the report.
           </span>
         </div>
       </div>

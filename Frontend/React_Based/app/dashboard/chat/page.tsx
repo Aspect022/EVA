@@ -11,7 +11,7 @@ export default function ChatDashboardPage() {
   );
 
   return (
-    <div className="flex h-[calc(100vh-theme(spacing.16))] w-full bg-black/95 text-white overflow-hidden border border-white/10 rounded-xl max-w-[1600px] mx-auto my-4">
+    <div className="flex h-[calc(100vh-theme(spacing.28))] w-full bg-black/95 text-white overflow-hidden border border-white/10 rounded-xl max-w-[1600px] mx-auto my-4">
       {/* Sidebar for fetching/listing sessions */}
       <ChatSidebar
         selectedSessionId={selectedSessionId}
@@ -45,11 +45,10 @@ export default function ChatDashboardPage() {
                 </svg>
               </div>
               <h2 className="text-xl font-medium text-white/60 font-mono tracking-wider">
-                Select a Session
+                Choose an analysis
               </h2>
               <p className="text-sm max-w-md text-center">
-                Choose a past GAL or session from the sidebar to load its
-                context and start interrogating your data insights.
+                Pick a finished analysis on the left, then ask questions about it.
               </p>
             </motion.div>
           ) : (
